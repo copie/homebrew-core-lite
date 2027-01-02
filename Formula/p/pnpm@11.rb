@@ -1,0 +1,63 @@
+class PnpmAT11 < Formula
+  desc "Fast, disk space efficient package manager"
+  homepage "https://pnpm.io/"
+  url "https://registry.npmjs.org/pnpm/-/pnpm-11.29.2.tgz"
+  sha256 "41748743a3604ad17861bb7571e730fc85c8ffa8e3bacce66525b78385522113"
+  license "MIT"
+  compatibility_version 1
+
+  livecheck do
+    url "https://registry.npmjs.org/pnpm/latest-11"
+    strategy :json do |json|
+      json["version"]
+    end
+  end
+
+  bottle do
+    manifest_sha256 "0822dd86dde9d7aaa8b52e484813b8401799abce8ca914d545e5ad81e20affa2"
+    sha256 cellar: :any,                 arm64_golden_gate: "ddc8bc0a8e046c09ab2fabf69d3734a5005e46469c490a632b81ff603720a396"
+    sha256 cellar: :any,                 arm64_tahoe:       "ddc8bc0a8e046c09ab2fabf69d3734a5005e46469c490a632b81ff603720a396"
+    sha256 cellar: :any,                 arm64_sequoia:     "ddc8bc0a8e046c09ab2fabf69d3734a5005e46469c490a632b81ff603720a396"
+    sha256 cellar: :any_skip_relocation, arm64_linux:       "e55cea3a27c4140e8d980cf0808f5636ee3d003b156dc1f9c33fcf5aedbd8d8c"
+    sha256 cellar: :any_skip_relocation, x86_64_linux:      "e55cea3a27c4140e8d980cf0808f5636ee3d003b156dc1f9c33fcf5aedbd8d8c"
+  end
+
+  keg_only :versioned_formula
+
+  # https://github.com/pnpm/pnpm/blob/main/SECURITY.md
+  deprecate! date: "2027-04-30", because: :unsupported
+  disable! date: "2028-04-30", because: :unsupported
+
+  depends_on "node" => [:build, :test]
+
+  # downloads npm packages during install
+  allow_network_access! :build
+
+  def install
+    system "npm", "install", *std_npm_args
+    bin.install_symlink libexec.glob("bin/*")
+    bin.install_symlink bin/"pnpm" => "pnpm@11"
+    bin.install_symlink bin/"pnpx" => "pnpx@11"
+
+    generate_completions_from_executable(bin/"pnpm", "completion")
+
+    # remove non-native architecture pre-built binaries
+    (libexec/"lib/node_modules/pnpm/dist").glob("**/reflink.*.node").each do |f|
+      next if f.arch == Hardware::CPU.arch
+
+      rm f
+    end
+  end
+
+  def caveats
+    <<~EOS
+      pnpm requires a Node installation to function. You can install one with:
+        brew install node
+    EOS
+  end
+
+  test do
+    system bin/"pnpm", "init"
+    assert_path_exists testpath/"package.json", "package.json must exist"
+  end
+end

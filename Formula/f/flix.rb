@@ -1,0 +1,50 @@
+class Flix < Formula
+  desc "Statically typed functional, imperative, and logic programming language"
+  homepage "https://flix.dev/"
+  url "https://github.com/flix/flix/archive/refs/tags/v0.82.4.tar.gz"
+  sha256 "76a186ed3bd96e6b665abf305fa9ff5fa18a079df9c0648f354207c495e08dcb"
+  license "Apache-2.0"
+  head "https://github.com/flix/flix.git", branch: "master"
+
+  livecheck do
+    url :stable
+    regex(/^v?\.?(\d+(?:\.\d+)+)$/i)
+  end
+
+  bottle do
+    manifest_sha256 "6e487e42ecbf0448c42a734a952e9b5ce645758b27679b54e1f84b094a920796"
+    sha256 cellar: :any_skip_relocation, arm64_golden_gate: "8824196769b9d2c6aaf30d691c501885271fa79fb58e4b32fd998eda394c2c96"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe:       "8824196769b9d2c6aaf30d691c501885271fa79fb58e4b32fd998eda394c2c96"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia:     "8824196769b9d2c6aaf30d691c501885271fa79fb58e4b32fd998eda394c2c96"
+    sha256 cellar: :any_skip_relocation, arm64_linux:       "b3b5b9e828682271d22ef4d6e3df637c0c6a78167e75088ed57ec882b7f46e9d"
+    sha256 cellar: :any_skip_relocation, x86_64_linux:      "b3b5b9e828682271d22ef4d6e3df637c0c6a78167e75088ed57ec882b7f46e9d"
+  end
+
+  depends_on "mill" => :build
+  depends_on "openjdk@25" => :build # doesn't support building with JDK 27+
+  depends_on "openjdk"
+
+  deny_network_access!
+
+  def fetch
+    # Avoid downloading Zulu, see https://github.com/com-lihaoyi/mill/issues/6521
+    (buildpath/".mill-jvm-version").write "system"
+
+    ENV["JAVA_HOME"] = Language::Java.java_home("25")
+    system "mill", "--no-daemon", "__.prepareOffline"
+  end
+
+  def install
+    ENV["JAVA_HOME"] = Language::Java.java_home("25")
+    system "mill", "--no-daemon", "--offline", "flix.compile"
+    system "mill", "--no-daemon", "--offline", "flix.assembly"
+    libexec.install "out/flix/assembly.dest/out.jar" => "flix.jar"
+    bin.write_jar_script libexec/"flix.jar", "flix"
+  end
+
+  test do
+    system bin/"flix", "init"
+    assert_match "Hello World!", shell_output("#{bin}/flix run")
+    assert_match "Running 1 tests...", shell_output("#{bin}/flix test 2>&1")
+  end
+end
